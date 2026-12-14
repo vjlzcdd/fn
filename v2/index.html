@@ -335,6 +335,17 @@ footer .warn{color:#f59e0b;font-weight:700}
   .hero-h .sec-t{font-size:16px}
   /* 排行榜/总览在手机横向滚动，不隐藏列 */
   table{min-width:720px}
+  /* 手机端：自选股总览横向滑动时冻结首列"股票"，名称/代码始终可见 */
+  .ov-table th:first-child{
+    position:sticky;left:0;z-index:4;
+    background:#0b1425;
+    box-shadow:1px 0 0 var(--line),3px 0 8px rgba(0,0,0,.5);
+  }
+  .ov-table td.ov-nm{
+    position:sticky;left:0;z-index:3;
+    background:var(--bg);
+    box-shadow:1px 0 0 var(--line),3px 0 8px rgba(0,0,0,.5);
+  }
 }
 </style>
 </head>
