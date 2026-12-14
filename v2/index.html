@@ -172,11 +172,9 @@ header:before{content:"";position:absolute;inset:0;background-image:linear-gradi
 .adv-col h4{font-size:12.5px;font-weight:800;margin-bottom:11px;padding-bottom:9px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:7px;white-space:nowrap}
 .adv-col h4 .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
 .adv-chips{display:flex;flex-wrap:wrap;gap:7px}
-.adv-chip{position:relative;background:linear-gradient(135deg,#0d1830,#0b1425);border:1px solid #2a3b5c;border-left:3px solid var(--cyan);border-radius:8px;padding:8px 26px 8px 10px;font-size:11.5px;cursor:pointer;transition:.16s;min-width:0;flex:1 1 auto;box-shadow:inset 0 0 0 1px rgba(56,189,248,.04)}
-.adv-chip:after{content:"›";position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--cyan);font-size:17px;font-weight:900;opacity:.65;transition:.16s}
-.adv-chip:hover{border-color:var(--cyan);border-left-color:var(--cyan);background:#12213c;transform:translateY(-2px);box-shadow:0 5px 16px rgba(34,211,238,.16)}
-.adv-chip:hover:after{opacity:1;right:7px;color:#67e8f9}
-.adv-chip:active{transform:translateY(0) scale(.985)}
+.adv-chip{position:relative;background:linear-gradient(135deg,#0d1830,#0b1425);border:1px solid #2a3b5c;border-left:3px solid var(--cyan);border-radius:8px;padding:8px 44px 8px 10px;font-size:11.5px;cursor:default;transition:.16s;min-width:0;flex:1 1 auto;box-shadow:inset 0 0 0 1px rgba(56,189,248,.04)}
+.chip-open{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:36px;display:flex;align-items:center;justify-content:center;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.28);border-radius:7px;color:var(--cyan);font-size:20px;font-weight:900;cursor:pointer;transition:.16s;touch-action:manipulation}
+.chip-open:hover,.chip-open:active{background:rgba(34,211,238,.2);border-color:var(--cyan);color:#67e8f9}
 .adv-chip .nm{font-weight:800;color:#e2e8f0;display:block;font-size:12px}
 .adv-chip .rs{color:var(--dim);font-size:10px;display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .adv-chip .sc{color:#fbbf24;font-weight:700}
@@ -204,7 +202,7 @@ tbody tr:hover{background:#13203a}
 
 /* 逐只详细分析 */
 .detail-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
-.stock-card{background:linear-gradient(150deg,var(--card),var(--panel2));border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:12px;padding:15px;cursor:pointer;transition:.18s;overflow:hidden}
+.stock-card{background:linear-gradient(150deg,var(--card),var(--panel2));border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:12px;padding:15px;cursor:default;transition:.18s;overflow:hidden}
 .stock-card:hover{border-left-color:var(--cyan);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .stock-card.lowrisk{border-left-color:#0ea5e9}.stock-card.midrisk{border-left-color:#f59e0b}.stock-card.highrisk{border-left-color:#ef4444}
 .sc-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -667,25 +665,31 @@ function renderAdvice(){
   });
   $('#advCols').innerHTML=Object.values(groups).map(g=>
     `<div class="adv-col ${g.cls}"><h4><span class="dot" style="background:${g.c}"></span>${g.t} <span style="margin-left:auto;color:var(--dim);font-size:11px">${g.list.length}只</span></h4>
-      <div class="adv-chips">${g.list.length?g.list.map(({s})=>`<div class="adv-chip" data-code="${s.code}" title="点击查看完整分析"><span class="nm">${esc(s.name)} <span class="sc">${fmt(s.score?.total,1)}</span></span><span class="rs">${esc((s.llm?.recommendation||s.rule?.recommendation||'—').slice(0,26))}</span></div>`).join(''):'<div class="adv-none">无</div>'}</div>
+      <div class="adv-chips">${g.list.length?g.list.map(({s})=>`<div class="adv-chip"><span class="nm">${esc(s.name)} <span class="sc">${fmt(s.score?.total,1)}</span></span><span class="rs">${esc((s.llm?.recommendation||s.rule?.recommendation||'—').slice(0,26))}</span><button class="chip-open" data-code="${s.code}" title="点击查看完整分析" aria-label="查看${esc(s.name)}完整分析">›</button></div>`).join(''):'<div class="adv-none">无</div>'}</div>
     </div>`).join('');
-  $$('#advCols .adv-chip').forEach(el=>el.onclick=e=>{e.stopPropagation();openK(el.dataset.code)});
+  // chip 不直接绑 onclick；统一交给下方基于 tap 判定的委托处理（防止滚动误触）
 }
-/* 事件委托兜底：动态渲染后即使 onclick 丢失也能点开 */
-$('#advCols').addEventListener('click',e=>{
-  const chip=e.target.closest('.adv-chip');
-  if(chip)openK(chip.dataset.code);
-});
-/* 终极兜底：pointerdown 捕获阶段监听（覆盖 click 被 iframe/预览面板吞掉的情况） */
-let _lastOpenK=0;
+/* ===== 统一点击处理：仅 tap（按下到抬起位移<阈值）才打开，滚动滑动不误触 =====
+   只对明确的「查看」按钮（.chip-open / .open-btn）生效；点股票名/芯片正文不打开。 */
+let _tapPt=null,_lastOpenK=0;
 document.addEventListener('pointerdown',e=>{
-  const t=e.target.closest('.adv-chip, .open-btn, .stock-card');
+  // 明确按钮：chip-open/open-btn；表格行：rank/ov（点行看详情，滑动不误触）
+  const t=e.target.closest('.chip-open, .open-btn, #rankBody tr, #ovBody tr');
   if(!t||!t.dataset.code)return;
-  const now=Date.now();
-  if(now-_lastOpenK<350)return; // 与 onclick/click 去重，避免重复弹窗
-  _lastOpenK=now;
-  openK(t.dataset.code);
+  _tapPt={x:e.clientX,y:e.clientY,code:t.dataset.code,t:Date.now()};
 },true);
+document.addEventListener('pointerup',e=>{
+  if(!_tapPt)return;
+  const p=_tapPt;_tapPt=null;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  if(Math.hypot(dx,dy)>12)return;              // 滑动=滚动，不打开
+  if(Date.now()-p.t>800)return;                // 长按不打开
+  const now=Date.now();
+  if(now-_lastOpenK<300)return;                // 去重
+  _lastOpenK=now;
+  openK(p.code);
+},true);
+document.addEventListener('pointercancel',()=>{_tapPt=null},true);
 /* 渲染：排行榜 */
 let sortKey='total',sortDir=-1;
 function rv(s,k){
@@ -714,7 +718,6 @@ function renderRank(){
       <td><span class="bar"><i style="width:${dm['资金']||0}%"></i></span>${dm['资金']||'—'}</td>
       <td><span class="bar"><i style="width:${dm['风险']||0}%"></i></span>${dm['风险']||'—'}</td></tr>`;
   }).join('');
-  $$('#rankBody tr').forEach(tr=>tr.onclick=()=>openK(tr.dataset.code));
   $$('#rankTable th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=-1}renderRank()});
 }
 /* 渲染：自选股总览（V1 同款：换手率/均价/情绪/风险/倾向/30日走势） */
@@ -741,7 +744,6 @@ function renderOverview(){
       <td>${sparkline(s.kline,s.pct>=0?'#f0455a':'#16b87a').replace('class="spark"','class="spk" style="height:26px"')}</td>
     </tr>`;
   }).join('');
-  $$('#ovBody tr').forEach(tr=>tr.onclick=()=>openK(tr.dataset.code));
 }
 /* 渲染：逐只详细分析 */
 function renderDetail(){
@@ -771,14 +773,13 @@ function renderDetail(){
       <div class="open-hint"><button class="open-btn" data-code="${s.code}">📈 查看完整分析 · K线 · AI预测 →</button></div>
     </div>`;
   }).join('');
-  // 双保险：整卡点击 + 按钮点击 + 事件委托（防止动态渲染后绑定丢失）
-  $$('.stock-card').forEach(el=>el.onclick=()=>openK(el.dataset.code));
+  // 只绑定「查看完整分析」按钮；卡片本体不再可点，避免滚动误触
   $$('.open-btn').forEach(b=>b.onclick=e=>{e.stopPropagation();openK(b.dataset.code)});
 }
+// 事件委托：仅 open-btn 触发，卡片其它区域（股票名/评分/建议）一律不开
 $('#detailGrid').addEventListener('click',e=>{
-  if(e.target.closest('.open-btn'))return; // 按钮自己处理
-  const card=e.target.closest('.stock-card');
-  if(card)openK(card.dataset.code);
+  const btn=e.target.closest('.open-btn');
+  if(btn)openK(btn.dataset.code);
 });
 
 /* K线弹窗 */
@@ -978,18 +979,22 @@ function onKMove(e){
   if(!kCtx||!kCurrent)return;
   const cv=$('#klineCanvas');if(!cv)return;
   const rect=cv.getBoundingClientRect();
-  const clientX=e.touches?e.touches[0].clientX:e.clientX;
+  const clientX=e.touches&&e.touches.length?e.touches[0].clientX:e.clientX;
+  if(clientX==null)return;
   const mx=clientX-rect.left;
-  const {padL,step,n,start,count}=kCtx;
-  // 拖动平移
+  const {padL,step,n}=kCtx;
+  // 单指/鼠标按住平移：位移超过阈值才激活拖动，轻点不锁定（避免盖住十字光标）
   if(kDrag){
     const dx=clientX-kDrag.x0;
-    const shift=Math.round(dx/step);
-    let ns=kDrag.start0-shift;
-    ns=Math.max(0,Math.min(n-kView.count,ns));
-    if(ns!==kView.start){kView.start=ns;drawK(kCurrent)}
-    return;
+    if(Math.abs(dx)>6)kDrag.active=true;
+    if(kDrag.active){
+      const shift=Math.round(dx/step);
+      const ns=Math.max(0,Math.min(n-kView.count,kDrag.start0-shift));
+      if(ns!==kView.start){kView.start=ns;drawK(kCurrent)}
+    }
   }
+  // 始终更新十字光标（单指移动也能看明细），用实时 start（拖动后视图已滚动）
+  const start=kCtx.start;
   let i=Math.round((mx-padL)/step-0.5)+start;
   i=Math.max(0,Math.min(n-1,i));
   // 若落在AI预测区（最后一根K线中心右侧），映射到最近预测点，索引 = n + j
@@ -1025,7 +1030,8 @@ function onKWheel(e){
 }
 function onKDown(e){
   if(!kCtx)return;
-  kDrag={x0:e.clientX,start0:kView.start};
+  const cx=e.touches&&e.touches.length?e.touches[0].clientX:(e.clientX!=null?e.clientX:0);
+  kDrag={x0:cx,start0:kView.start,active:false};
 }
 function onKUp(){kDrag=null}
 function onKReset(e){
