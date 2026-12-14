@@ -269,7 +269,7 @@ tbody tr:hover{background:#13203a}
 .panel-title{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px}
 .panel-title b{color:#fff;font-size:14px}
 .kchart-wrap{position:relative}
-#klineCanvas{width:100%;height:280px;display:block;cursor:crosshair;touch-action:none}
+#klineCanvas{width:100%;height:280px;display:block;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .k-tip{position:absolute;top:6px;left:6px;z-index:5;pointer-events:none;background:rgba(8,16,32,.94);border:1px solid #2a446e;border-radius:8px;padding:8px 10px;font-size:11px;line-height:1.65;color:#cfe0f8;box-shadow:0 6px 22px rgba(0,0,0,.5);display:none;min-width:150px}
 .k-tip .kd{color:#7dd3fc;font-weight:800;font-size:11px;margin-bottom:3px;border-bottom:1px solid #1e2b44;padding-bottom:3px}
 .k-tip .kr{display:flex;justify-content:space-between;gap:14px}
@@ -493,7 +493,7 @@ footer .warn{color:#f59e0b;font-weight:700}
             <canvas id="klineCanvas"></canvas>
             <div class="k-tip" id="kTip"></div>
           </div>
-          <div class="k-hint">📱 轻点/移动看K线详情(K线不动) · 按住左右拖动平移K线 · 双击放大/复位 · 双指缩放</div>
+          <div class="k-hint">🖱 移动到K线或<b style="color:#a78bfa">AI预测虚线</b>看详情 · 滚轮缩放 · 按住左右拖动 · 双击复位 · 移动端双指缩放/拖动</div>
           <div class="ind-table" id="kmInd"></div>
         </div>
         <div class="side-panel">
@@ -854,8 +854,11 @@ function drawK(s){
   const bars=s.kline||[];
   if(bars.length<2){ctx.fillStyle='#5f718f';ctx.font='13px sans-serif';ctx.fillText('K线数据暂不可用',20,40);return}
   const n=bars.length,padL=10,padR=54,padT=14,volH=44,gap=8,priceH=H-padT-volH-gap-22;
-  // 初始化/校正视窗
-  if(!kView||kView.src!==s.code||kView.total!==n)kView={src:s.code,total:n,start:0,count:n};
+  // 初始化/校正视窗：默认显示最近60根，留出左右拖动空间（全显时无空间可拖）
+  if(!kView||kView.src!==s.code||kView.total!==n){
+    const def=Math.max(KMIN,Math.min(n,60));
+    kView={src:s.code,total:n,start:n-def,count:def};
+  }
   let {start,count}=kView;
   start=Math.max(0,Math.min(start,n-KMIN));
   count=Math.max(KMIN,Math.min(count,n-start));
@@ -907,7 +910,7 @@ function drawK(s){
   ctx.fillStyle='#a78bfa';ctx.fillText('MA20',padL+80,padT+10);
   // 缩放状态提示
   if(count<n){ctx.fillStyle='#4f6283';ctx.font='9px sans-serif';ctx.textAlign='right';
-    ctx.fillText('显示 '+(end-start)+'/'+n+' 根 · 双击放大/复位',W-padR-4,padT+10);ctx.textAlign='left'}
+    ctx.fillText('显示 '+(end-start)+'/'+n+' 根 · 双击复位',W-padR-4,padT+10);ctx.textAlign='left'}
   // 叠加十字光标（K线 或 AI预测点）
   if(kHover>=start&&kHover<end)drawCrosshair(ctx,kHover);
   else if(showML&&kHover>=n&&kHover<n+mlPts.length)drawMLCrosshair(ctx,kHover-n);
@@ -989,8 +992,8 @@ function renderMLTip(j){
     row('支撑',sup,'#34d399')+row('阻力',res,'#fb7185');
   tip.style.display='block';
 }
-/* 鼠标/触摸移动：定位最近K线/AI预测点 + 按住拖动平移（两者互斥，避免打架） */
-let kDrag=null; // {x0,start0,active,lastX,lastStart}
+/* 鼠标/触摸移动：定位最近K线/AI预测点 + 按住拖动平移 */
+let kDrag=null; // {x0,start0}
 function onKMove(e){
   if(!kCtx||!kCurrent)return;
   const cv=$('#klineCanvas');if(!cv)return;
@@ -999,23 +1002,17 @@ function onKMove(e){
   if(clientX==null)return;
   const mx=clientX-rect.left;
   const {padL,step,n}=kCtx;
-  // 按住拖动模式：位移超过阈值激活；激活后只平移K线，不再用手指位置钉光标
+  // 单指/鼠标按住平移：位移超过阈值才激活拖动，轻点不锁定（避免盖住十字光标）
   if(kDrag){
     const dx=clientX-kDrag.x0;
-    // 阈值提高到10px：轻微移动只当移动虚线，明确滑动才算拖动平移
-    if(!kDrag.active&&Math.abs(dx)>10){
-      kDrag.active=true;
-      const tp=$('#kTip');if(tp)tp.style.display='none'; // 拖动时收起明细框，画面更稳
-    }
+    if(Math.abs(dx)>6)kDrag.active=true;
     if(kDrag.active){
       const shift=Math.round(dx/step);
       const ns=Math.max(0,Math.min(n-kView.count,kDrag.start0-shift));
-      // 仅视图变化才重绘；拖动期间冻结十字光标，让K线稳定跟手走
       if(ns!==kView.start){kView.start=ns;drawK(kCurrent)}
-      return;
     }
   }
-  // 未拖动：仅移动十字光标/AI预测虚线看明细，K线图保持固定
+  // 始终更新十字光标（单指移动也能看明细），用实时 start（拖动后视图已滚动）
   const start=kCtx.start;
   let i=Math.round((mx-padL)/step-0.5)+start;
   i=Math.max(0,Math.min(n-1,i));
@@ -1056,42 +1053,31 @@ function onKDown(e){
   kDrag={x0:cx,start0:kView.start,active:false};
 }
 function onKUp(){kDrag=null}
-/* 双击：全显 ↔ 放大（放大到约60根并定位最新，方便拖动查看） */
-function onKDbl(e){
+function onKReset(e){
   if(!kCurrent||!kCtx)return;
-  if(e&&e.preventDefault)e.preventDefault();
   const n=kCtx.n;
-  if(kView.count>=n-1){ // 当前全显 → 放大
-    kView.count=Math.max(KMIN,Math.min(n,60));
-    kView.start=Math.max(0,n-kView.count);
-  }else{ // 已放大 → 复位全显
-    kView.start=0;kView.count=n;
-  }
-  kHover=-1;kDrag=null;const t=$('#kTip');if(t)t.style.display='none';
+  // 双击切换：全显 ↔ 最近60根(可拖动)，始终留可拖空间
+  if(kView.count>=n-1){const def=Math.max(KMIN,Math.min(n,60));kView.start=n-def;kView.count=def}
+  else{kView.start=0;kView.count=n}
+  kHover=-1;const t=$('#kTip');if(t)t.style.display='none';
   drawK(kCurrent);
 }
 function onKLeave(){if(kDrag)return;kHover=-1;const t=$('#kTip');if(t)t.style.display='none';if(kCurrent)drawK(kCurrent)}
 (function bindK(){
   const cv=$('#klineCanvas');if(!cv)return;
-  // ===== 桌面：pointer 事件仅处理鼠标，避免与触摸双份触发打架 =====
-  cv.addEventListener('pointermove',e=>{if(e.pointerType&&e.pointerType!=='mouse')return;onKMove(e)});
-  cv.addEventListener('pointerdown',e=>{if(e.pointerType&&e.pointerType!=='mouse')return;onKDown(e);onKMove(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-  cv.addEventListener('pointerup',e=>{if(e.pointerType&&e.pointerType!=='mouse')return;onKUp();try{cv.releasePointerCapture(e.pointerId)}catch(_){}});
+  cv.addEventListener('pointermove',onKMove);
+  cv.addEventListener('pointerdown',e=>{onKDown(e);onKMove(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+  cv.addEventListener('pointerup',e=>{onKUp();try{cv.releasePointerCapture(e.pointerId)}catch(_){}});
   cv.addEventListener('pointercancel',onKUp);
   cv.addEventListener('pointerleave',onKLeave);
   cv.addEventListener('wheel',onKWheel,{passive:false});
-  cv.addEventListener('dblclick',onKDbl);
-  // ===== 手机：原生 touch 事件，单指平移 + 双击检测 + 双指缩放 =====
-  let pinch=null,lastTap=0,tapX=0;
+  cv.addEventListener('dblclick',onKReset);
+  // 移动端双指缩放
+  let pinch=null;
   cv.addEventListener('touchstart',e=>{
     if(e.touches.length===2){
       const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
       pinch={d0:d,count0:kView.count};kDrag=null;
-    }else if(e.touches.length===1){
-      pinch=null;onKDown(e);onKMove(e); // 轻点即定位十字光标
-      const t=e.touches[0],now=Date.now();
-      if(now-lastTap<320&&Math.abs(t.clientX-tapX)<24){onKDbl();lastTap=0} // 双击放大/复位
-      else{lastTap=now;tapX=t.clientX}
     }
   },{passive:true});
   cv.addEventListener('touchmove',e=>{
@@ -1103,13 +1089,9 @@ function onKLeave(){if(kDrag)return;kHover=-1;const t=$('#kTip');if(t)t.style.di
       kView.count=nc;
       kView.start=Math.max(0,Math.min(kCtx.n-nc,kView.start));
       drawK(kCurrent);
-    }else if(e.touches.length===1){
-      e.preventDefault(); // 阻止页面滚动，确保拖动平移真正生效
-      onKMove(e);
     }
   },{passive:false});
-  cv.addEventListener('touchend',()=>{pinch=null;onKUp()},{passive:true});
-  cv.addEventListener('touchcancel',()=>{pinch=null;onKUp()},{passive:true});
+  cv.addEventListener('touchend',()=>{pinch=null},{passive:true});
 })();
 window.addEventListener('resize',()=>{if(kCurrent&&$('#kMask').classList.contains('show'))drawK(kCurrent)});
 
