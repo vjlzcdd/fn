@@ -815,8 +815,11 @@ function switchIdxPeriod(p){
   const kMap={day:'日K',week:'周线',month:'月线'};
   const bars=(p==='day'?idxCurrent.dayk:p==='week'?idxCurrent.weekk:idxCurrent.monthk)||[];
   const src=idxCurrent.kl_src==='real'?'真实':('示意/拟合');
-  $('#idxChartTitle').innerHTML=`${kMap[p]} · MA5/10/20 · 成交量 <span style="color:var(--dim);font-weight:500">(${src})</span>`;
-  $('#idxHint').innerHTML='移动看详情 · 滚轮缩放 · 双击复位';
+  // 切回分时要用分时标题（kMap 没有 min 键，否则显示 undefined）
+  $('#idxChartTitle').innerHTML=isMin
+    ? `分时走势 · ${idxCurrent.minute&&idxCurrent.minute.date?esc(idxCurrent.minute.date)+' · ':''}白色价格线 / 黄色均价线`
+    : `${kMap[p]} · MA5/10/20 · 成交量 <span style="color:var(--dim);font-weight:500">(${src})</span>`;
+  $('#idxHint').innerHTML=isMin?'移动手指/鼠标看分时详情 · 当日走势':'移动看详情 · 滚轮缩放 · 双击复位';
   const mt=$('#idxTip');if(mt)mt.style.display='none';
   const kt=$('#idxKTip');if(kt)kt.style.display='none';
   idxKHover=-1;
@@ -965,6 +968,10 @@ function onIdxKDown(e){
   const cv=$('#idxKCanvas'),rect=cv.getBoundingClientRect();
   const cx=(e.touches&&e.touches.length?e.touches[0].clientX:e.clientX)-rect.left;
   idxKDrag={x0:cx,start0:idxKView.start,moved:false};
+  // 按下即定位十字光标：移动端没有 hover 概念，按下那一刻就要看到虚线+提示框
+  const {padL,padR,start,count,W}=idxKCtx;
+  const i=Math.max(start,Math.min(start+count-1,Math.round(start+(cx-padL)/(W-padL-padR)*count-0.5)));
+  if(i!==idxKHover){idxKHover=i;drawIdxK()}
 }
 function onIdxKMove(e){
   if(!idxKCtx||idxPeriod==='min')return;
@@ -972,12 +979,15 @@ function onIdxKMove(e){
   const cx=(e.touches&&e.touches.length?e.touches[0].clientX:e.clientX)-rect.left;
   // 拖拽平移：按住左右移动视窗
   if(idxKDrag){
-    const {padL,padR,W,count,n}={...idxKCtx,n:idxKView?idxKView.n:idxKCtx.bars.length};
+    const {padL,padR,W,count}=idxKCtx;
     const dx=cx-idxKDrag.x0;
     if(Math.abs(dx)>3)idxKDrag.moved=true;
     const stepPx=(W-padL-padR)/count;
     const shift=Math.round(-dx/stepPx);
     idxKView.start=Math.max(0,Math.min(idxKView.n-idxKView.count,idxKDrag.start0+shift));
+    // 平移后同步更新十字光标索引（按平移后的视窗重算），否则移动端拖动时虚线永远不会显示
+    const s=idxKView.start,c=idxKView.count;
+    idxKHover=Math.max(s,Math.min(s+c-1,Math.round(s+(cx-padL)/(W-padL-padR)*c-0.5)));
     drawIdxK();return;
   }
   const {padL,padR,start,count,W}=idxKCtx;
