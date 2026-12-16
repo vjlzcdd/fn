@@ -1341,9 +1341,32 @@ function adfDrawK(code,sfx,noAnim){
   ctx.fillStyle='#a78bfa';ctx.fillText('MA20',padL+78,padT+10);
   ctx.fillStyle='#4f6283';ctx.textAlign='right';ctx.fillText('显示 '+count+'/'+n+' 根',W-padR-4,padT+10);ctx.textAlign='left';
   v.geom={W,H,padL,padR,padT,volH,priceH,hi,lo,rg,step,x,y,start,end,count,bars,sfx};
-  // noAnim=静态重绘（十字线叠加用）：不再排下一帧，否则会把刚叠加的虚线擦掉
+  // 每次重绘后若有悬停态，就地重画十字线——这样任何来源的重绘(动画帧/平移/缩放)都不会擦掉虚线
+  if(v.hover!=null)adfDrawCrosshair(code,sfx);
+  // noAnim=静态重绘：不再排下一帧
   if(!noAnim&&(v.anim==null||v.anim<count)){v.anim=(v.anim||0)+Math.max(4,Math.ceil(count/16));
     requestAnimationFrame(()=>adfDrawK(code,sfx));}
+}
+/* 叠加十字线（读 v.hover={i,cy}）；被 adfDrawK 末尾与 adfChartMove 共用 */
+function adfDrawCrosshair(code,sfx){
+  sfx=sfx||'';
+  const v=ADFK[code+sfx];if(!v||!v.geom||v.hover==null)return;
+  const g=v.geom,{i,cy}=v.hover,b=g.bars[i];
+  if(!b||i<g.start||i>=g.end)return; // 视窗外不画
+  const cv=document.getElementById('adfChart_'+cssId(code)+sfx);if(!cv)return;
+  const ctx=cv.getContext('2d');
+  const px=g.x(i),py=g.y(b[5]);
+  ctx.save();ctx.strokeStyle='rgba(125,211,252,.7)';ctx.lineWidth=1.2;ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(px,g.padT);ctx.lineTo(px,g.H-16);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(g.padL,py);ctx.lineTo(g.W-g.padR,py);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#0b1529';ctx.strokeStyle='#67e8f9';ctx.lineWidth=1;
+  ctx.beginPath();ctx.rect(g.W-g.padR,py-11,g.padR,22);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#7df3ff';ctx.font='bold 12px ui-monospace,Menlo,monospace';ctx.textAlign='center';
+  ctx.fillText(fmt(b[5],2),g.W-g.padR/2,py+4);
+  const lbl=String(b[0]||''),lw=ctx.measureText(lbl).width+12;
+  ctx.fillStyle='#0b1529';ctx.beginPath();ctx.rect(px-lw/2,g.H-26,lw,18);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#7df3ff';ctx.fillText(lbl,px,g.H-13);ctx.textAlign='left';
+  ctx.restore();
 }
 function adfChartMove(code,e,sfx){
   sfx=sfx||'';
@@ -1364,24 +1387,10 @@ function adfChartMove(code,e,sfx){
     +`<div class="tl">低 <b style="color:#4ade80">${fmt(b[4])}</b>　收 <b style="color:#7df3ff">${fmt(b[5])}</b></div>`
     +`<div style="margin-top:3px">涨跌 <b style="color:${cg}">${chg>=0?'+':''}${fmt(chg)}%</b>　量 <b style="color:#cfe2f7">${(b[6]/1e4).toFixed(0)}万</b></div>`;
   tip.classList.add('show');
-  // 十字线：重绘底图后叠加
+  // 记录悬停态，静态重绘底图后由 adfDrawCrosshair 叠加十字线（重绘末尾也会自动叠加）
+  v.hover={i,cy};
   adfDrawKStatic(code,sfx);
-  const ctx=cv.getContext('2d');
-  const px=g.x(i), py=g.y(b[5]);
-  // 十字虚线（更醒目）
-  ctx.save();ctx.strokeStyle='rgba(125,211,252,.7)';ctx.lineWidth=1.2;ctx.setLineDash([5,4]);
-  ctx.beginPath();ctx.moveTo(px,g.padT);ctx.lineTo(px,g.H-16);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(g.padL,py);ctx.lineTo(g.W-g.padR,py);ctx.stroke();ctx.setLineDash([]);
-  // 价格标签贴右轴
-  ctx.fillStyle='#0b1529';ctx.strokeStyle='#67e8f9';ctx.lineWidth=1;
-  ctx.beginPath();ctx.rect(g.W-g.padR,py-11,g.padR,22);ctx.fill();ctx.stroke();
-  ctx.fillStyle='#7df3ff';ctx.font='bold 12px ui-monospace,Menlo,monospace';ctx.textAlign='center';
-  ctx.fillText(fmt(b[5],2),g.W-g.padR/2,py+4);
-  // 日期标签贴底轴
-  const lbl=String(b[0]||'');const lw=ctx.measureText(lbl).width+12;
-  ctx.fillStyle='#0b1529';ctx.beginPath();ctx.rect(px-lw/2,g.H-26,lw,18);ctx.fill();ctx.stroke();
-  ctx.fillStyle='#7df3ff';ctx.fillText(lbl,px,g.H-13);ctx.textAlign='left';
-  ctx.restore();
+  const px=g.x(i);
   // 提示框跟随虚线交点：优先放右侧，靠边则翻转到左侧；垂直方向居中于光标
   const tw=tip.offsetWidth||210, th=tip.offsetHeight||104;
   let left=px+16; if(left+tw>g.W-8) left=px-tw-16; if(left<6) left=6;
@@ -1390,6 +1399,7 @@ function adfChartMove(code,e,sfx){
 }
 function adfChartLeave(code,sfx){
   sfx=sfx||'';
+  const v=ADFK[code+sfx];if(v)v.hover=null; // 清除悬停态，重绘即不含十字线
   const tip=document.getElementById('adfTip_'+cssId(code)+sfx);if(tip)tip.classList.remove('show');
   adfDrawKStatic(code,sfx);
 }
@@ -1719,18 +1729,34 @@ function bindAdfChart(s,sfx){
     const cv=document.getElementById('adfChart_'+cssId(s.code)+sfx);
     if(cv&&!cv._adfBound){
       cv._adfBound=true;
+      // 触摸状态：手指按住期间只走 touchmove 显示十字线，屏蔽 pointer 拖拽平移（二者会互相擦线）
+      let touchActive=false;
       cv.addEventListener('mousemove',e=>adfChartMove(s.code,e,sfx));
       cv.addEventListener('mouseleave',()=>adfChartLeave(s.code,sfx));
-      cv.addEventListener('touchmove',e=>{e.preventDefault();adfChartMove(s.code,e,sfx)},{passive:false});
-      cv.addEventListener('touchend',()=>adfChartLeave(s.code,sfx));
+      cv.addEventListener('touchstart',()=>{touchActive=true},{passive:true});
+      cv.addEventListener('touchmove',e=>{
+        e.preventDefault();
+        // 多点触摸=缩放手势，交给浏览器/缩放按钮；单点=显示十字线
+        if(e.touches.length===1)adfChartMove(s.code,e,sfx);
+      },{passive:false});
+      cv.addEventListener('touchend',()=>{touchActive=false;adfChartLeave(s.code,sfx)});
+      cv.addEventListener('touchcancel',()=>{touchActive=false;adfChartLeave(s.code,sfx)});
       cv.addEventListener('wheel',e=>{e.preventDefault();adfChartZoom(s.code,e.deltaY<0?1:-1,sfx)},{passive:false});
-      // 拖拽平移
+      // 拖拽平移：仅鼠标（pointerType==='mouse'），触摸时禁用以免擦掉十字线
       let drag=null;
-      cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,start:(ADFK[key]||{}).start}});
-      window.addEventListener('pointermove',e=>{if(!drag)return;const v=ADFK[key];if(!v)return;
+      cv.addEventListener('pointerdown',e=>{
+        if(e.pointerType&&e.pointerType!=='mouse')return; // 触摸不进入拖拽
+        drag={x:e.clientX,start:(ADFK[key]||{}).start};
+      });
+      window.addEventListener('pointermove',e=>{
+        if(!drag||touchActive)return;
+        const v=ADFK[key];if(!v)return;
         const dx=e.clientX-drag.x,sh=Math.round(dx/Math.max(1,v.geom?geomStep(v):8));
-        if(Math.abs(dx)>4){v.start=Math.max(0,Math.min((DATA.stocks.find(x=>x.code===s.code).kline.length)-v.count,(drag.start||0)-sh));v.anim=null;adfDrawK(s.code,sfx);}}
-      );
+        if(Math.abs(dx)>4){
+          v.start=Math.max(0,Math.min((DATA.stocks.find(x=>x.code===s.code).kline.length)-v.count,(drag.start||0)-sh));
+          adfDrawKStatic(s.code,sfx); // 静态重绘，不排动画帧，避免擦线
+        }
+      });
       window.addEventListener('pointerup',()=>{drag=null});
     }
   };
