@@ -1301,7 +1301,7 @@ function auditCalc(bars){
 /* 独立K线绘制：蜡烛 + MA5/10/20 + 成交量 + 十字光标，独立视窗状态，进场动画 */
 const ADFK={}; // code -> {start,count,anim,geom}
 function cssId(code){return String(code).replace(/[^a-zA-Z0-9]/g,'_');}
-function adfDrawK(code,sfx){
+function adfDrawK(code,sfx,noAnim){
   sfx=sfx||'';
   const s=(DATA.stocks||[]).find(x=>x.code===code);if(!s)return;
   const cv=document.getElementById('adfChart_'+cssId(code)+sfx);if(!cv)return;
@@ -1341,7 +1341,8 @@ function adfDrawK(code,sfx){
   ctx.fillStyle='#a78bfa';ctx.fillText('MA20',padL+78,padT+10);
   ctx.fillStyle='#4f6283';ctx.textAlign='right';ctx.fillText('显示 '+count+'/'+n+' 根',W-padR-4,padT+10);ctx.textAlign='left';
   v.geom={W,H,padL,padR,padT,volH,priceH,hi,lo,rg,step,x,y,start,end,count,bars,sfx};
-  if(v.anim==null||v.anim<count){v.anim=(v.anim||0)+Math.max(4,Math.ceil(count/16));
+  // noAnim=静态重绘（十字线叠加用）：不再排下一帧，否则会把刚叠加的虚线擦掉
+  if(!noAnim&&(v.anim==null||v.anim<count)){v.anim=(v.anim||0)+Math.max(4,Math.ceil(count/16));
     requestAnimationFrame(()=>adfDrawK(code,sfx));}
 }
 function adfChartMove(code,e,sfx){
@@ -1392,9 +1393,9 @@ function adfChartLeave(code,sfx){
   const tip=document.getElementById('adfTip_'+cssId(code)+sfx);if(tip)tip.classList.remove('show');
   adfDrawKStatic(code,sfx);
 }
-function adfDrawKStatic(code,sfx){ // 跳过动画直接重绘
+function adfDrawKStatic(code,sfx){ // 跳过动画直接重绘（不排下一帧，保住随后叠加的十字线）
   sfx=sfx||'';
-  const v=ADFK[code+sfx];if(v){const a=v.anim;v.anim=null;adfDrawK(code,sfx);}
+  adfDrawK(code,sfx,true);
 }
 function adfChartZoom(code,dir,sfx){
   sfx=sfx||'';
