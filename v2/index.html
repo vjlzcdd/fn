@@ -64,7 +64,7 @@ button,input{font:inherit}button{cursor:pointer}
 .topbar-hero-sub i{width:3px;height:12px;border-radius:3px;background:var(--cyan);box-shadow:0 0 8px rgba(66,217,210,.5)}
 .topbar-hero-sub small{font-size:9.5px;color:#7ea6d4;font-weight:600}
 .top-actions{display:flex;align-items:center;gap:10px}
-.search{width:250px;position:relative}
+.search{width:250px;position:relative;z-index:60}
 .search input{width:100%;padding:10px 13px 10px 34px;color:var(--text);background:rgba(10,28,47,.85);border:1px solid var(--line);border-radius:9px;outline:none;transition:.2s}
 .search input:focus{border-color:rgba(66,217,210,.6);box-shadow:0 0 0 3px rgba(66,217,210,.1)}
 .search .s-ico{position:absolute;left:12px;top:8px;color:var(--muted);font-size:16px;animation:sPulse 2s ease-in-out infinite}
@@ -97,8 +97,12 @@ button,input{font:inherit}button{cursor:pointer}
 .sp-tag.watch{background:rgba(244,201,105,.16);color:var(--yellow)}
 .sp-rpx{text-align:right;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sp-rpx small{display:block;font-size:9.5px;font-weight:700}
-.sp-detail{padding:13px 14px;display:flex;flex-direction:column;gap:9px;overflow:auto;scrollbar-width:none;-ms-overflow-style:none}
-.sp-detail::-webkit-scrollbar{display:none}
+.sp-detail{padding:13px 14px;display:flex;flex-direction:column;gap:0;overflow:hidden;min-height:0}
+.sp-d-scroll{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px;overflow:auto;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:8px}
+.sp-d-scroll::-webkit-scrollbar{display:none}
+.sp-quick{flex:none;width:20px;height:20px;border-radius:6px;border:1px solid rgba(66,217,210,.32);background:rgba(66,217,210,.12);color:var(--cyan);font-size:13px;font-weight:900;line-height:1;padding:0;display:grid;place-items:center;cursor:pointer;transition:.15s}
+.sp-quick:hover{background:var(--cyan);color:#06171b}
+.sp-quick.done{border-color:rgba(55,210,143,.4);background:rgba(55,210,143,.14);color:#4ade80}
 .sp-d-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .sp-d-name{font-size:16px;font-weight:900;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .sp-mkt{font-size:9px;padding:1px 5px;border-radius:4px;background:rgba(97,162,255,.16);color:#93c5fd;border:1px solid rgba(97,162,255,.28);font-weight:700}
@@ -113,7 +117,7 @@ button,input{font:inherit}button{cursor:pointer}
 .sp-stat b{display:block;font-size:11.5px;font-weight:800;margin-top:2px}
 .sp-status{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:5px}
 .sp-status .dot-ok{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px rgba(55,210,143,.6)}
-.sp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
+.sp-actions{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .sp-btn{border:0;border-radius:9px;padding:9px 6px;font-size:11.5px;font-weight:900;transition:.18s;white-space:nowrap}
 .sp-btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
 .sp-btn.watch{background:linear-gradient(105deg,var(--cyan),#7be6ff);color:#06171b}
@@ -696,7 +700,7 @@ td:not(:first-child),th:not(:first-child){text-align:right}
   .search-pop{position:fixed;top:112px;left:14px;right:14px;width:auto;max-width:none}
   .sp-body{grid-template-columns:150px minmax(0,1fr)}
 }
-@media(max-width:560px){.indices{grid-template-columns:repeat(2,1fr)}.grid-4{grid-template-columns:repeat(2,1fr)}.search{width:calc(100% - 126px);max-width:240px}.minfo{grid-template-columns:repeat(2,1fr)}.scope-box{grid-template-columns:1fr}.alert-list{grid-template-columns:1fr}.v2-hero-title{font-size:15px}.v2-hero-title .t3{padding-left:8px}.periods{max-width:100%;overflow-x:auto;scrollbar-width:none}.periods button{white-space:nowrap;padding:6px 8px;font-size:11px}.search-pop{top:116px}.sp-body{grid-template-columns:1fr;height:auto;max-height:64vh}.sp-list{max-height:160px;border-right:0;border-bottom:1px solid var(--line)}.sp-detail{max-height:calc(64vh - 160px)}}
+@media(max-width:560px){.indices{grid-template-columns:repeat(2,1fr)}.grid-4{grid-template-columns:repeat(2,1fr)}.search{width:calc(100% - 126px);max-width:240px}.minfo{grid-template-columns:repeat(2,1fr)}.scope-box{grid-template-columns:1fr}.alert-list{grid-template-columns:1fr}.v2-hero-title{font-size:15px}.v2-hero-title .t3{padding-left:8px}.periods{max-width:100%;overflow-x:auto;scrollbar-width:none}.periods button{white-space:nowrap;padding:6px 8px;font-size:11px}.search-pop{top:116px}.sp-body{display:flex;flex-direction:column;height:auto;max-height:76vh;min-height:250px}.sp-list{flex:0 1 auto;max-height:132px;border-right:0;border-bottom:1px solid var(--line)}.sp-detail{flex:1 1 auto;min-height:0;max-height:none}.sp-actions .sp-btn{padding:11px 6px;font-size:12.5px}}
 @media(prefers-reduced-motion:reduce){.mkt-idx,.sr-ico,.risk-flash .rf-ico,.risk-flash .rf-title,.candles i{animation:none}}
 </style>
 </head>
@@ -1072,8 +1076,8 @@ function globalSearch(){
   const q=($('#globalSearch').value||'').trim().toLowerCase(),box=$('#globalResults');
   if(!q){spList=[];box.innerHTML='';box.classList.remove('show');return}
   const u=curUser();
-  const list=STOCK_POOL.filter(s=>s.name.toLowerCase().includes(q)||s.code.includes(q))
-    .sort((a,b)=>(a.code.startsWith(q)?0:1)-(b.code.startsWith(q)?0:1)).slice(0,12);
+  const list=STOCK_POOL.filter(s=>s.name.toLowerCase().includes(q)||s.code.toLowerCase().includes(q))
+    .sort((a,b)=>(a.code.toLowerCase().startsWith(q)?0:1)-(b.code.toLowerCase().startsWith(q)?0:1)).slice(0,12);
   spList=list;if(spSel>=list.length)spSel=0;
   if(!list.length){
     box.innerHTML=`<div class="sp-head"><div class="sp-title">⌕ 全市场快搜<span class="sp-count">0 只匹配</span></div><span class="sp-hint">按 Esc 关闭</span></div><div class="sp-empty">🔍 全市场未找到「${esc(q)}」</div>`;
@@ -1081,13 +1085,14 @@ function globalSearch(){
   }
   box.innerHTML=`<div class="sp-head">
       <div class="sp-title">⌕ 全市场快搜<span class="sp-count">${list.length} 只匹配</span></div>
-      <span class="sp-hint">↑↓ 切换 · Enter 加自选</span>
+      <span class="sp-hint">点击选择 · 按钮一键加入</span>
     </div>
     <div class="sp-body">
-      <div class="sp-list">${list.map((s,i)=>{const r=u?roleOf(s.code,u):{role:'normal'};return `<div class="sp-row ${i===spSel?'on':''}" data-i="${i}" onclick="spSelect(${i})">
+      <div class="sp-list">${list.map((s,i)=>{const r=u?roleOf(s.code,u):{role:'normal'},inW=u?u.stocks.includes(s.code):false;return `<div class="sp-row ${i===spSel?'on':''}" data-i="${i}" onclick="spSelect(${i})">
         <span class="sr-ico">${esc(s.name[0])}</span>
         <span class="sp-rinfo"><span class="sp-rname">${esc(s.name)}${r.role==='holding'?'<span class="sp-tag hold">持</span>':(r.role==='watch'?'<span class="sp-tag watch">关</span>':'')}</span><span class="sp-rcode">${s.code}</span></span>
         <span class="sp-rpx ${cls(s.pct)}">${s.price.toFixed(2)}<small>${pct(s.pct)}</small></span>
+        <button class="sp-quick ${inW?'done':''}" title="${inW?'已在自选':'一键加入自选'}" onclick="event.stopPropagation();spAddWatch('${s.code}')">${inW?'✓':'＋'}</button>
       </div>`}).join('')}</div>
       <div class="sp-detail" id="spDetail"></div>
     </div>`;
@@ -1101,6 +1106,7 @@ function spDrawDetail(){
   const u=curUser(),r=u?roleOf(s.code,u):{role:'normal'},inWatch=u?u.stocks.includes(s.code):false,isHold=r.role==='holding';
   const a=attrib(s,u);
   host.innerHTML=`
+    <div class="sp-d-scroll">
     <div class="sp-d-hd">
       <div><div class="sp-d-name">${esc(s.name)}<span class="sp-mkt">${spMarket(s.code)}</span></div><div class="sp-d-code">${s.code} · 全市场快照</div></div>
       <div class="sp-d-px ${cls(s.pct)}">${s.price.toFixed(2)}<small>${pct(s.pct)}</small></div>
@@ -1112,6 +1118,7 @@ function spDrawDetail(){
       <div class="sp-stat"><span>日内振幅</span><b>${(Math.abs(s.pct)*1.8+1.2).toFixed(1)}%</b></div>
     </div>
     <div class="sp-status"><span class="dot-ok"></span>${isHold?'已纳入持仓舰桥':(inWatch?'已在自选股总览':'尚未加入你的工作台')}${u?'':' · 点击操作将先登录'}</div>
+    </div>
     <div class="sp-actions">
       <button class="sp-btn watch ${inWatch?'done':''}" onclick="spAddWatch('${s.code}')">${inWatch?'✓ 已在自选':'＋ 加入自选股'}</button>
       <button class="sp-btn hold ${isHold?'done':''}" onclick="spAddHolding('${s.code}')">${isHold?'✓ 已在持仓':'💼 加入持仓'}</button>
@@ -1235,8 +1242,8 @@ function pickSearch(){
   const q=(inp.value||'').trim().toLowerCase();
   if(!q){box.innerHTML='';box.classList.remove('show');return}
   const u=curUser(),picked=new Set(u.stocks);
-  const list=STOCK_POOL.filter(s=>s.name.toLowerCase().includes(q)||s.code.includes(q))
-    .sort((a,b)=>(a.code.startsWith(q)?0:1)-(b.code.startsWith(q)?0:1)).slice(0,12);
+  const list=STOCK_POOL.filter(s=>s.name.toLowerCase().includes(q)||s.code.toLowerCase().includes(q))
+    .sort((a,b)=>(a.code.toLowerCase().startsWith(q)?0:1)-(b.code.toLowerCase().startsWith(q)?0:1)).slice(0,12);
   box.innerHTML=list.length?list.map((s,i)=>`<div class="sr-item ${picked.has(s.code)?'sr-added':''}" style="animation-delay:${i*22}ms;opacity:${picked.has(s.code)?'.55':'1'}" onclick="pickAdd('${s.code}')">
     <span class="sr-ico">${picked.has(s.code)?'✓':'＋'}</span><span class="sr-name">${esc(s.name)}</span><span class="sr-code">${s.code}</span>
     <span class="sr-px ${cls(s.pct)}">${s.price.toFixed(2)} ${pct(s.pct)}</span></div>`).join(''):'<div class="sr-empty">🔍 全市场没有找到「'+esc(q)+'」</div>';
